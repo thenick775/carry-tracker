@@ -30,7 +30,7 @@ jobs:
 
   build:
     needs: change-detect
-    if: needs.change-detect.outputs.duplicate_check != 'true'
+    if: github.ref == 'refs/heads/main' || needs.change-detect.outputs.duplicate_check != 'true'
     runs-on: ubuntu-26.04
 
     steps:
