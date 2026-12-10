@@ -1,12 +1,12 @@
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CarryHistoryModal } from './carry-history-modal.tsx';
 import {
   renderWithContext,
   screen
 } from '../../../test/render-with-context.tsx';
 import * as carriesOverTimeHooks from '../../hooks/use-carries-over-time.ts';
+import { CarryHistoryModal } from './carry-history-modal.tsx';
 
 import type { CarryOverTimeStorage } from '../../db/db.ts';
 

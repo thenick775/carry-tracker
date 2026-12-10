@@ -4,13 +4,13 @@ import randomColor from 'randomcolor';
 import { useState } from 'react';
 import { TbAdjustmentsHorizontal } from 'react-icons/tb';
 
-import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
-import { CarryItemStatsTable } from './most-carried/carry-item-stats-table.tsx';
-import { PieChart } from './most-carried/pie-chart.tsx';
 import { useCarryItems } from '../hooks/use-carry-items.ts';
 import { useIsLargerThanPhone } from '../hooks/use-is-larger-than-phone.ts';
+import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
+import { CarryItemStatsTable } from './most-carried/carry-item-stats-table.tsx';
 import { CustomFieldStatsTable } from './most-carried/custom-field-stats-table.tsx';
 import { LineChart } from './most-carried/line-chart.tsx';
+import { PieChart } from './most-carried/pie-chart.tsx';
 import { SeriesPickerDrawer } from './most-carried/series-picker-drawer.tsx';
 
 export const CarryStatsView = () => {

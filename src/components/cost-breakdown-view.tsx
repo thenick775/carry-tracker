@@ -15,14 +15,14 @@ import { motion } from 'motion/react';
 import randomColor from 'randomcolor';
 import { useEffect, useRef, useState } from 'react';
 
+import { useCarryItems, type CarryItem } from '../hooks/use-carry-items.ts';
+import { useIsLargerThanPhone } from '../hooks/use-is-larger-than-phone.ts';
 import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
 import {
   CostOverTimeChart,
   type CostTimelinePoint
 } from './cost-breakdown/cost-over-time-chart.tsx';
 import { PieChart } from './most-carried/pie-chart.tsx';
-import { useCarryItems, type CarryItem } from '../hooks/use-carry-items.ts';
-import { useIsLargerThanPhone } from '../hooks/use-is-larger-than-phone.ts';
 
 const currencyFormatter = new Intl.NumberFormat('en-US', {
   style: 'currency',

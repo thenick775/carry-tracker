@@ -1,12 +1,12 @@
 import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
 
+import { renderHook, waitFor, act } from '../../test/render-with-context.tsx';
+import { carryDb } from '../db/db.ts';
 import {
   useCarriesOverTime,
   useCarryHistory
 } from './use-carries-over-time.ts';
-import { renderHook, waitFor, act } from '../../test/render-with-context.tsx';
-import { carryDb } from '../db/db.ts';
 
 describe('useCarriesOverTime', () => {
   it('returns entries in the requested look back window', async () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { CarryItemStatsTable } from './carry-item-stats-table.tsx';
 import {
   renderWithContext,
   screen,
   within
 } from '../../../test/render-with-context.tsx';
+import { CarryItemStatsTable } from './carry-item-stats-table.tsx';
 
 describe('<CarryItemStatsTable />', () => {
   it('sorts rows by carry count and renders the summary', () => {

@@ -1,12 +1,12 @@
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PieChart } from './pie-chart.tsx';
 import {
   act,
   renderWithContext,
   screen
 } from '../../../test/render-with-context.tsx';
+import { PieChart } from './pie-chart.tsx';
 
 describe('<PieChart />', () => {
   beforeEach(() => {

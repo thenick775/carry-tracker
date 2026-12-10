@@ -60,8 +60,8 @@ export const RenderTooltip = ({
         maxWidth: 'min(260px, 50dvw)'
       }}
     >
-      {points.map((p, idx) => (
-        <Fragment key={`${p.name}_${idx}`}>
+      {points.map((p) => (
+        <Fragment key={p.name}>
           <Text size="sm">
             {p.name}: {valueFormatter(Number(p.value))}{' '}
           </Text>

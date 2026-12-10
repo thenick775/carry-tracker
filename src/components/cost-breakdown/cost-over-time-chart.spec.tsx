@@ -2,14 +2,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  CostOverTimeChart,
-  type CostTimelinePoint
-} from './cost-over-time-chart.tsx';
-import {
   renderWithContext,
   screen,
   waitFor
 } from '../../../test/render-with-context.tsx';
+import {
+  CostOverTimeChart,
+  type CostTimelinePoint
+} from './cost-over-time-chart.tsx';
 
 const series = [
   { dataKey: 'series-0', name: 'Alpha', color: 'blue' },

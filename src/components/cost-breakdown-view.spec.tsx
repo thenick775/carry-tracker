@@ -1,7 +1,6 @@
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CostBreakdownView } from './cost-breakdown-view.tsx';
 import {
   renderWithContext,
   screen,
@@ -10,6 +9,7 @@ import {
 } from '../../test/render-with-context.tsx';
 import * as carryItemHooks from '../hooks/use-carry-items.ts';
 import * as sizeHooks from '../hooks/use-is-larger-than-phone.ts';
+import { CostBreakdownView } from './cost-breakdown-view.tsx';
 
 describe('<CostBreakdownView />', () => {
   beforeEach(() => {

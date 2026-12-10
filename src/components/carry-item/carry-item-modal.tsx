@@ -84,7 +84,7 @@ const CustomFieldsInput = ({
       ) : (
         <Stack gap={4}>
           {fields.map((customField, i) => (
-            <Stack key={i} gap={4}>
+            <Stack key={form.key(`customFields.${i}`)} gap={4}>
               <Group align="end" gap={6} wrap="nowrap">
                 <Autocomplete
                   placeholder="e.g. Brand"

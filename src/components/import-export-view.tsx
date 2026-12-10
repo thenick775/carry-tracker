@@ -12,9 +12,9 @@ import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { TbUpload, TbX, TbDatabase, TbCheck } from 'react-icons/tb';
 
-import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
 import { exportDb, importDb } from '../db/db.ts';
 import { useIsLargerThanPhone } from '../hooks/use-is-larger-than-phone.ts';
+import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
 
 const importWithNotifications = async (file: File) => {
   const id = notifications.show({
