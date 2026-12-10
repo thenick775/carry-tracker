@@ -88,7 +88,8 @@ export const CostOverTimeChart = ({
   selectedSeriesId,
   isLargerThanPhone,
   formatCurrency,
-  formatCompactCurrency
+  formatCompactCurrency,
+  onSelectDate
 }: {
   points: CostTimelinePoint[];
   series: CostTimelineSeries[];
@@ -96,6 +97,7 @@ export const CostOverTimeChart = ({
   isLargerThanPhone: boolean;
   formatCurrency: (value: number) => string;
   formatCompactCurrency: (value: number) => string;
+  onSelectDate?: (date: number) => void;
 }) => {
   const visibleSeries = series.filter(
     ({ dataKey }) => !selectedSeriesId || dataKey === selectedSeriesId
@@ -104,6 +106,15 @@ export const CostOverTimeChart = ({
   const formatYAxisTick = isLargerThanPhone
     ? formatCurrency
     : formatCompactCurrency;
+  const selectDate = ({
+    activeLabel
+  }: {
+    activeLabel: number | string | undefined;
+  }) => {
+    if (!isLargerThanPhone && typeof activeLabel === 'number') {
+      onSelectDate?.(activeLabel);
+    }
+  };
 
   if (points.length === 0) {
     return (
@@ -127,6 +138,9 @@ export const CostOverTimeChart = ({
         data={points}
         style={{ width: '100%', height: '100%' }}
         margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+        onClick={selectDate}
+        onMouseMove={selectDate}
+        onTouchMove={selectDate}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.10)" />
         <XAxis
@@ -145,13 +159,17 @@ export const CostOverTimeChart = ({
         <Tooltip
           isAnimationActive={false}
           allowEscapeViewBox={{ x: false, y: true }}
-          content={(props) => (
-            <CostTimelineTooltip
-              {...props}
-              series={visibleSeries}
-              formatCurrency={formatCurrency}
-            />
-          )}
+          content={
+            isLargerThanPhone
+              ? (props) => (
+                  <CostTimelineTooltip
+                    {...props}
+                    series={visibleSeries}
+                    formatCurrency={formatCurrency}
+                  />
+                )
+              : () => null
+          }
           wrapperStyle={{ zIndex: 10000 }}
         />
         {series.map((currentSeries) => (

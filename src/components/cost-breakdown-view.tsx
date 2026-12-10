@@ -13,7 +13,7 @@ import {
 import dayjs from 'dayjs';
 import { motion } from 'motion/react';
 import randomColor from 'randomcolor';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
 import {
@@ -88,6 +88,14 @@ export const CostBreakdownView = () => {
   const [selectedTimelineGroupId, setSelectedTimelineGroupId] = useState<
     string | null
   >(null);
+  const [selectedTimelineDate, setSelectedTimelineDate] = useState<number | null>(
+    null
+  );
+  const timelineGroupButtonRefs = useRef<
+    Record<string, HTMLButtonElement | null>
+  >({});
+  const timelineChartRef = useRef<HTMLDivElement>(null);
+  const timelineSeriesScrollRef = useRef<HTMLDivElement>(null);
   const isLoading = carryItems === undefined;
   const items = carryItems ?? [];
   const itemsWithCost = items.filter((item) => item.cost !== undefined);
@@ -155,7 +163,7 @@ export const CostBreakdownView = () => {
       : []
   );
   const datedItemsWithCost = itemsWithCost
-    .map((item) => ({ item, date: dayjs(item.createdAt) }))
+    .map((item) => ({ item, date: dayjs(item.createdAt).startOf('day') }))
     .filter(({ date }) => date.isValid())
     .toSorted(
       ({ date: dateA }, { date: dateB }) => dateA.valueOf() - dateB.valueOf()
@@ -173,7 +181,14 @@ export const CostBreakdownView = () => {
         result.costs[dataKey] += toCents(item.cost!);
       });
 
-      result.points.push({ date: date.valueOf(), ...result.costs });
+      const timestamp = date.valueOf();
+      const previousPoint = result.points.at(-1);
+
+      if (previousPoint?.date === timestamp) {
+        Object.assign(previousPoint, result.costs);
+      } else {
+        result.points.push({ date: timestamp, ...result.costs });
+      }
       return result;
     },
     {
@@ -184,6 +199,20 @@ export const CostBreakdownView = () => {
     }
   );
   const costTimelinePoints = timeline.points;
+  const latestTimelinePoint = costTimelinePoints.at(-1);
+  const displayedTimelinePoint =
+    costTimelinePoints.find(({ date }) => date === selectedTimelineDate) ??
+    latestTimelinePoint;
+  const visibleTimelineSeries = timelineSeries.filter(
+    ({ dataKey }) =>
+      !selectedTimelineGroupId || dataKey === selectedTimelineGroupId
+  );
+  const displayedTimelineTotalCents = displayedTimelinePoint
+    ? visibleTimelineSeries.reduce(
+        (total, { dataKey }) => total + Number(displayedTimelinePoint[dataKey]),
+        0
+      )
+    : 0;
   const largestAllocation = sortedGroups.at(0);
 
   const topThreeCostCents = sortedGroups
@@ -196,6 +225,21 @@ export const CostBreakdownView = () => {
   const hasMultipleValuesForSelectedField =
     selectedField !== null &&
     items.some((item) => getGroupValues(item).length > 1);
+
+  useEffect(() => {
+    if (!selectedTimelineDate) {
+      return;
+    }
+
+    const dismissTimelineDate = (event: PointerEvent) => {
+      if (!timelineChartRef.current?.contains(event.target as Node)) {
+        setSelectedTimelineDate(null);
+      }
+    };
+
+    document.addEventListener('pointerdown', dismissTimelineDate);
+    return () => document.removeEventListener('pointerdown', dismissTimelineDate);
+  }, [selectedTimelineDate]);
 
   return (
     <ResponsiveScrollArea>
@@ -244,6 +288,7 @@ export const CostBreakdownView = () => {
                   onChange={() => {
                     setSelectedField(null);
                     setSelectedTimelineGroupId(null);
+                    setSelectedTimelineDate(null);
                   }}
                   variant="light"
                 >
@@ -255,8 +300,9 @@ export const CostBreakdownView = () => {
                     size="xs"
                     checked={selectedField === name}
                     onChange={(checked) => {
-                      setSelectedField(checked ? name : null);
-                      setSelectedTimelineGroupId(null);
+                        setSelectedField(checked ? name : null);
+                        setSelectedTimelineGroupId(null);
+                        setSelectedTimelineDate(null);
                     }}
                     variant="light"
                   >
@@ -280,28 +326,67 @@ export const CostBreakdownView = () => {
                         : 'Cumulative recorded cost over time'}
                     </Text>
                   </Box>
-                  <CostOverTimeChart
-                    points={costTimelinePoints}
-                    series={timelineSeries}
-                    selectedSeriesId={selectedTimelineGroupId}
-                    isLargerThanPhone={isLargerThanPhone}
-                    formatCurrency={formatCurrency}
-                    formatCompactCurrency={formatCompactCurrency}
-                  />
+                  <Box ref={timelineChartRef}>
+                    <CostOverTimeChart
+                      points={costTimelinePoints}
+                      series={timelineSeries}
+                      selectedSeriesId={selectedTimelineGroupId}
+                      isLargerThanPhone={isLargerThanPhone}
+                      formatCurrency={formatCurrency}
+                      formatCompactCurrency={formatCompactCurrency}
+                      onSelectDate={setSelectedTimelineDate}
+                    />
+                  </Box>
                   {selectedField && (
-                    <Group gap="md" wrap="wrap">
-                      {timelineSeries.map((series) => (
+                    <Box
+                      ref={timelineSeriesScrollRef}
+                      aria-label="Timeline series"
+                      style={{
+                        overflowX: isLargerThanPhone ? undefined : 'auto',
+                        scrollBehavior: 'smooth',
+                        WebkitOverflowScrolling: 'touch'
+                      }}
+                    >
+                      <Group
+                        gap="md"
+                        wrap={isLargerThanPhone ? 'wrap' : 'nowrap'}
+                        style={{ width: isLargerThanPhone ? undefined : 'max-content' }}
+                      >
+                        {timelineSeries.map((series) => (
                         <UnstyledButton
                           key={series.dataKey}
-                          onClick={() =>
-                            setSelectedTimelineGroupId((current) =>
-                              current === series.dataKey ? null : series.dataKey
-                            )
-                          }
+                          ref={(element) => {
+                            timelineGroupButtonRefs.current[series.dataKey] =
+                              element;
+                          }}
+                          onClick={() => {
+                            const isSelecting =
+                              selectedTimelineGroupId !== series.dataKey;
+
+                            setSelectedTimelineGroupId(
+                              isSelecting ? series.dataKey : null
+                            );
+
+                            if (!isLargerThanPhone && isSelecting) {
+                              const button =
+                                timelineGroupButtonRefs.current[series.dataKey];
+                              const container = timelineSeriesScrollRef.current;
+
+                              if (button && container) {
+                                container.scrollLeft = Math.max(
+                                  0,
+                                  button.offsetLeft -
+                                    (container.clientWidth - button.offsetWidth) / 2
+                                );
+                              }
+                            }
+                          }}
                           aria-pressed={
                             selectedTimelineGroupId === series.dataKey
                           }
                           style={{
+                            minHeight: isLargerThanPhone ? undefined : 44,
+                            paddingInline: isLargerThanPhone ? undefined : 4,
                             opacity:
                               selectedTimelineGroupId &&
                               selectedTimelineGroupId !== series.dataKey
@@ -323,8 +408,87 @@ export const CostBreakdownView = () => {
                             </Text>
                           </Group>
                         </UnstyledButton>
-                      ))}
-                    </Group>
+                        ))}
+                      </Group>
+                    </Box>
+                  )}
+                  {!isLargerThanPhone && displayedTimelinePoint && (
+                    <Card
+                      withBorder
+                      padding="sm"
+                      radius="sm"
+                      role="region"
+                      aria-label={`Cost on ${dayjs(displayedTimelinePoint.date).format('MMM D, YYYY')}`}
+                    >
+                      <Stack gap="xs">
+                        <Text fw={600} size="sm">
+                          Cost on {dayjs(displayedTimelinePoint.date).format('MMM D, YYYY')}
+                        </Text>
+                        <Box>
+                          <Stack gap={4}>
+                            {visibleTimelineSeries
+                              .toReversed()
+                              .filter(
+                                ({ dataKey }) =>
+                                  Number(displayedTimelinePoint[dataKey]) > 0
+                              )
+                              .map((series) => (
+                                <Group
+                                  key={series.dataKey}
+                                  justify="space-between"
+                                  wrap="nowrap"
+                                  gap="sm"
+                                >
+                                  <Group gap={6} wrap="nowrap">
+                                    <Box
+                                      w={8}
+                                      h={8}
+                                      style={{
+                                        backgroundColor: series.color,
+                                        borderRadius: '50%',
+                                        flexShrink: 0
+                                      }}
+                                    />
+                                    <Text size="sm">{series.name}</Text>
+                                  </Group>
+                                  <Text
+                                    size="sm"
+                                    fw={600}
+                                    style={{ whiteSpace: 'nowrap' }}
+                                  >
+                                    {formatCurrency(
+                                      fromCents(
+                                        Number(displayedTimelinePoint[series.dataKey])
+                                      )
+                                    )}
+                                  </Text>
+                                </Group>
+                              ))}
+                          </Stack>
+                        </Box>
+                        {selectedField && !selectedTimelineGroupId && (
+                          <Group
+                            role="group"
+                            aria-label="Timeline total"
+                            justify="space-between"
+                            pt="xs"
+                            style={{
+                              borderTop:
+                                '1px solid var(--mantine-color-default-border)'
+                            }}
+                          >
+                            <Text size="sm" fw={700}>
+                              Total
+                            </Text>
+                            <Text size="sm" fw={700}>
+                              {formatCurrency(
+                                fromCents(displayedTimelineTotalCents)
+                              )}
+                            </Text>
+                          </Group>
+                        )}
+                      </Stack>
+                    </Card>
                   )}
                 </Stack>
               </Card>
