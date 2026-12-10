@@ -4,14 +4,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { TbPlus } from 'react-icons/tb';
 
-import { CarryHistoryModal } from './carry-item/carry-history-modal.tsx';
-import { CarryItemCard } from './carry-item/carry-item-card.tsx';
-import { CarryItemModal } from './carry-item/carry-item-modal.tsx';
-import { DeleteCarryItemConfirm } from './carry-item/delete-carry-item-confirm.tsx';
-import { NoItems } from './carry-item/no-items.tsx';
-import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
-import { ItemFilters } from './item-filters/item-filters.tsx';
-import { Masonry } from './masonry/masonry.tsx';
 import { useCarryItemFilterOptions } from '../hooks/use-carry-item-filter-options.ts';
 import {
   useCarryItems,
@@ -20,6 +12,14 @@ import {
   type CarryItemSort
 } from '../hooks/use-carry-items.ts';
 import { useObjectUrls } from '../hooks/use-object-urls.ts';
+import { CarryHistoryModal } from './carry-item/carry-history-modal.tsx';
+import { CarryItemCard } from './carry-item/carry-item-card.tsx';
+import { CarryItemModal } from './carry-item/carry-item-modal.tsx';
+import { DeleteCarryItemConfirm } from './carry-item/delete-carry-item-confirm.tsx';
+import { NoItems } from './carry-item/no-items.tsx';
+import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
+import { ItemFilters } from './item-filters/item-filters.tsx';
+import { Masonry } from './masonry/masonry.tsx';
 
 export const ItemsView = () => {
   const [filters, setFilters] = useState<CarryItemFilters>({});
@@ -87,7 +87,7 @@ export const ItemsView = () => {
                 {imageUrls &&
                   carryItems.map((item, idx) => (
                     <CarryItemCard
-                      key={`item-${item.id}-${idx}`}
+                      key={item.id}
                       item={item}
                       imageUrl={imageUrls[idx]}
                       onDelete={() => {

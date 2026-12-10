@@ -2,7 +2,6 @@ import * as notificationsModule from '@mantine/notifications';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ImportExportView } from './import-export-view.tsx';
 import {
   fireEvent,
   renderWithContext,
@@ -10,6 +9,7 @@ import {
   waitFor
 } from '../../test/render-with-context.tsx';
 import * as dbModule from '../db/db.ts';
+import { ImportExportView } from './import-export-view.tsx';
 
 const createDropEvent = (file: File) => ({
   dataTransfer: {

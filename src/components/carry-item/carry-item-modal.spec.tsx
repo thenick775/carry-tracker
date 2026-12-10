@@ -1,12 +1,12 @@
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { CarryItemModal } from './carry-item-modal.tsx';
 import {
   renderWithContext,
   screen
 } from '../../../test/render-with-context.tsx';
 import * as responsiveHooks from '../../hooks/use-is-larger-than-phone.ts';
+import { CarryItemModal } from './carry-item-modal.tsx';
 
 import type { CustomFields } from '../../db/db.ts';
 

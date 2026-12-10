@@ -16,6 +16,20 @@ window.HTMLElement.prototype.scrollIntoView = () => {
   /* empty */
 };
 Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 100, 100);
+Object.defineProperties(HTMLElement.prototype, {
+  clientWidth: {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.getBoundingClientRect().width;
+    }
+  },
+  clientHeight: {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.getBoundingClientRect().height;
+    }
+  }
+});
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

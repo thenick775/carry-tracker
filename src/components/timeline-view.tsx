@@ -4,10 +4,10 @@ import dayjs from 'dayjs';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef } from 'react';
 
-import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
-import { NoTimeline } from './timeline/no-timeline.tsx';
 import { useCarryItems } from '../hooks/use-carry-items.ts';
 import { useActiveRotations, type Rotation } from '../hooks/use-rotations.ts';
+import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
+import { NoTimeline } from './timeline/no-timeline.tsx';
 
 type TimelineContentProps = {
   carryItemIdentifiers: { id: string; name: string }[];
