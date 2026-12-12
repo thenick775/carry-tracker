@@ -246,6 +246,7 @@ export const CarryStatsView = () => {
         <Stack gap="md">
           <Select
             label="Break down"
+            size="md"
             comboboxProps={{ withinPortal: false, zIndex: 1000 }}
             data={[
               {
@@ -273,6 +274,7 @@ export const CarryStatsView = () => {
           {isDraftFieldBreakdown && (
             <Select
               label="Custom field"
+              size="md"
               comboboxProps={{ withinPortal: false, zIndex: 1000 }}
               data={customFieldNames}
               value={draftTagField}
@@ -282,6 +284,7 @@ export const CarryStatsView = () => {
           )}
           <Select
             label="Chart"
+            size="md"
             comboboxProps={{ withinPortal: false, zIndex: 1000 }}
             data={[
               { value: 'distribution', label: 'Distribution' },
