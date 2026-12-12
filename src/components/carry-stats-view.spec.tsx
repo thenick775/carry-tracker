@@ -1,7 +1,11 @@
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renderWithContext, screen } from '../../test/render-with-context.tsx';
+import {
+  renderWithContext,
+  screen,
+  within
+} from '../../test/render-with-context.tsx';
 import * as carriesOverTimeHooks from '../hooks/use-carries-over-time.ts';
 import * as carryItemHooks from '../hooks/use-carry-items.ts';
 import { CarryStatsView } from './carry-stats-view.tsx';
@@ -53,11 +57,152 @@ describe('<CarryStatsView/ >', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders the items chart by default', () => {
+  it('renders a carry distribution by item by default', () => {
     renderWithContext(<CarryStatsView />);
 
     expect(screen.getByText('Carry Stats:')).toBeInTheDocument();
+    expect(screen.getByText('Carries by Item')).toBeVisible();
+    expect(screen.getByText('Distribution')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    ).toBeVisible();
     expect(screen.getByRole('table')).toBeInTheDocument();
+  });
+
+  it('switches the pie and table to item metrics for a custom-field group', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<CarryStatsView />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Items by custom field' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Custom field' }));
+    await user.click(screen.getByRole('option', { name: 'Brand' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(screen.getByText('Items by Brand')).toBeVisible();
+    expect(screen.getByRole('columnheader', { name: '%' })).toBeVisible();
+  });
+
+  it('requires a custom field for a custom-field breakdown', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<CarryStatsView />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Items by custom field' })
+    );
+
+    expect(
+      screen.getByRole('combobox', { name: 'Custom field' })
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled();
+  });
+
+  it('returns to the individual-item breakdown', async () => {
+    const user = userEvent.setup();
+
+    renderWithContext(<CarryStatsView />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Carries by custom field' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Custom field' }));
+    await user.click(screen.getByRole('option', { name: 'Brand' }));
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Carries by individual item' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(screen.getByText('Carries by Item')).toBeVisible();
+  });
+
+  it('counts an item once for duplicate matching custom fields', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(carryItemHooks, 'useCarryItems').mockReturnValue({
+      carryItems: [
+        {
+          id: 'item-1',
+          name: 'Knife',
+          carryCount: 5,
+          color: 'blue',
+          customFields: [
+            { name: 'Brand', value: 'Benchmade' },
+            { name: 'Brand', value: 'Benchmade' }
+          ],
+          createdAt: '2026-01-01T00:00:00.000Z'
+        }
+      ],
+      createCarryItem: () => Promise.resolve(),
+      updateCarryItem: () => Promise.resolve(),
+      deleteCarryItem: () => Promise.resolve()
+    });
+
+    renderWithContext(<CarryStatsView />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Items by custom field' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Custom field' }));
+    await user.click(screen.getByRole('option', { name: 'Brand' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+    const rows = screen.getAllByRole('row');
+    expect(within(rows[1]).getByText('Benchmade')).toBeVisible();
+    expect(within(rows[1]).getByText('1')).toBeVisible();
+  });
+
+  it('allows a custom field named item', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(carryItemHooks, 'useCarryItems').mockReturnValue({
+      carryItems: [
+        {
+          id: 'item-1',
+          name: 'Knife',
+          carryCount: 5,
+          color: 'blue',
+          customFields: [{ name: 'item', value: 'Folder' }],
+          createdAt: '2026-01-01T00:00:00.000Z'
+        }
+      ],
+      createCarryItem: () => Promise.resolve(),
+      updateCarryItem: () => Promise.resolve(),
+      deleteCarryItem: () => Promise.resolve()
+    });
+
+    renderWithContext(<CarryStatsView />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Carries by custom field' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Custom field' }));
+    await user.click(screen.getByRole('option', { name: 'item' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+    expect(screen.getByText('Carries by item')).toBeVisible();
+    expect(screen.getByText('Folder')).toBeVisible();
   });
 
   it('keeps items without custom fields in the item summary', () => {
@@ -90,7 +235,12 @@ describe('<CarryStatsView/ >', () => {
 
     renderWithContext(<CarryStatsView />);
 
-    await user.click(screen.getByRole('checkbox', { name: 'Items over time' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Chart' }));
+    await user.click(screen.getByRole('option', { name: 'Over time' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.getByText('Series (2)')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Series (2)' }));
@@ -102,19 +252,23 @@ describe('<CarryStatsView/ >', () => {
 
     renderWithContext(<CarryStatsView />);
 
-    const itemsChip = screen.getByRole('checkbox', { name: 'Items' });
-    const itemsOverTimeChip = screen.getByRole('checkbox', {
-      name: 'Items over time'
-    });
-
-    await user.click(itemsOverTimeChip);
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Chart' }));
+    await user.click(screen.getByRole('option', { name: 'Over time' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
 
     expect(screen.getByText('Series (2)')).toBeVisible();
 
-    await user.click(itemsChip);
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Chart' }));
+    await user.click(screen.getByRole('option', { name: 'Distribution' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
 
-    expect(itemsChip).toBeChecked();
-    expect(itemsOverTimeChip).not.toBeChecked();
+    expect(screen.getByText('Distribution')).toBeVisible();
     expect(screen.queryByText('Series (2)')).not.toBeInTheDocument();
     expect(screen.getByRole('table')).toBeVisible();
   });
@@ -124,7 +278,12 @@ describe('<CarryStatsView/ >', () => {
 
     renderWithContext(<CarryStatsView />);
 
-    await user.click(screen.getByRole('checkbox', { name: 'Items over time' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Chart' }));
+    await user.click(screen.getByRole('option', { name: 'Over time' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
     await user.click(screen.getByRole('button', { name: 'Series (2)' }));
     await user.click(screen.getByRole('button', { name: 'Hide all' }));
 
@@ -146,7 +305,12 @@ describe('<CarryStatsView/ >', () => {
 
     renderWithContext(<CarryStatsView />);
 
-    await user.click(screen.getByRole('checkbox', { name: 'Items over time' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Chart' }));
+    await user.click(screen.getByRole('option', { name: 'Over time' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
     await user.click(screen.getByRole('button', { name: 'Series (2)' }));
     await user.click(screen.getByRole('button', { name: 'Knife On' }));
 
@@ -213,7 +377,12 @@ describe('<CarryStatsView/ >', () => {
 
     renderWithContext(<CarryStatsView />);
 
-    await user.click(screen.getByRole('checkbox', { name: 'Items over time' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Chart' }));
+    await user.click(screen.getByRole('option', { name: 'Over time' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
     await user.click(screen.getByRole('button', { name: 'Series (6)' }));
     await user.click(screen.getByRole('button', { name: 'Show top 5' }));
 
@@ -231,7 +400,16 @@ describe('<CarryStatsView/ >', () => {
 
     renderWithContext(<CarryStatsView />);
 
-    await user.click(screen.getByRole('checkbox', { name: 'Brand' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Carries by custom field' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Custom field' }));
+    await user.click(screen.getByRole('option', { name: 'Brand' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
 
     expect(screen.getByRole('table')).toBeVisible();
     expect(screen.getByText('Benchmade')).toBeVisible();
@@ -243,14 +421,27 @@ describe('<CarryStatsView/ >', () => {
 
     renderWithContext(<CarryStatsView />);
 
-    const brandChip = screen.getByRole('checkbox', { name: 'Brand' });
-    await user.click(brandChip);
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Carries by custom field' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Custom field' }));
+    await user.click(screen.getByRole('option', { name: 'Brand' }));
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
 
-    expect(brandChip).toBeChecked();
+    expect(screen.getByText('Carries by Brand')).toBeVisible();
 
-    await user.click(brandChip);
-
-    expect(brandChip).not.toBeChecked();
+    await user.click(
+      screen.getByRole('button', { name: 'Open stats settings' })
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Break down' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Carries by individual item' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
     expect(screen.getByText('Knife')).toBeVisible();
     expect(screen.getByText('Light')).toBeVisible();
     expect(screen.queryByText('Benchmade')).not.toBeInTheDocument();

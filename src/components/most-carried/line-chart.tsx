@@ -36,11 +36,13 @@ type MultiItemLineChartProps = {
   data: ItemData[];
   selectedSeriesIds?: string[];
   selectedTagField?: string | null;
+  metric?: 'carries' | 'items';
   controlsRightSection?: ReactNode;
 };
 
 type CarryDataPoint = {
   id: string;
+  carryItemId: string;
   name: string;
   color: string;
   date: Date;
@@ -69,12 +71,17 @@ const getBucketInfo = (date: Date, mode: ChartMode) => {
   return { key, startMs: d.valueOf() };
 };
 
-const bucketAll = (points: CarryDataPoint[], mode: ChartMode) => {
+const bucketAll = (
+  points: CarryDataPoint[],
+  mode: ChartMode,
+  metric: 'carries' | 'items'
+) => {
   if (!points.length) {
     return [];
   }
 
   const buckets = new Map<string, Record<string, number>>();
+  const countedItems = new Set<string>();
 
   for (const p of points) {
     const { key, startMs } = getBucketInfo(p.date, mode);
@@ -83,6 +90,12 @@ const bucketAll = (points: CarryDataPoint[], mode: ChartMode) => {
       buckets.set(key, { date: startMs });
     }
 
+    const countedItemKey = `${key}:${p.name}:${p.carryItemId}`;
+    if (metric === 'items' && countedItems.has(countedItemKey)) {
+      continue;
+    }
+
+    countedItems.add(countedItemKey);
     const row = buckets.get(key)!;
     row[p.name] = (row[p.name] ?? 0) + 1;
   }
@@ -136,6 +149,7 @@ export const LineChart = ({
   data,
   selectedSeriesIds,
   selectedTagField,
+  metric = 'carries',
   controlsRightSection
 }: MultiItemLineChartProps) => {
   const [mode, setMode] = useState<ChartMode>('week');
@@ -144,35 +158,41 @@ export const LineChart = ({
   const itemById = new Map(data.map((item) => [item.id, item]));
   const selectedIdSet = new Set(selectedSeriesIds ?? []);
 
-  const points: CarryDataPoint[] | undefined = carriesOverTime?.flatMap((cot) => {
-    const item = itemById.get(cot.carryItemId);
-    const date = dayjs(cot.createdAt).toDate();
+  const points: CarryDataPoint[] | undefined = carriesOverTime?.flatMap(
+    (cot) => {
+      const item = itemById.get(cot.carryItemId);
+      const date = dayjs(cot.createdAt).toDate();
 
-    if (!selectedTagField) {
-      const point = {
-        id: cot.carryItemId,
-        name: item ? item.name : 'Unknown Item',
-        date,
-        color: item ? item.color : '#888888'
-      };
+      if (!selectedTagField) {
+        const point = {
+          id: cot.carryItemId,
+          carryItemId: cot.carryItemId,
+          name: item ? item.name : 'Unknown Item',
+          date,
+          color: item ? item.color : '#888888'
+        };
 
-      return selectedIdSet.has(point.id) ? [point] : [];
+        return selectedIdSet.has(point.id) ? [point] : [];
+      }
+
+      if (!item?.customFields) {
+        return [];
+      }
+
+      return item.customFields
+        .filter((customField) => customField.name === selectedTagField)
+        .map((customField) => ({
+          id: customField.value,
+          carryItemId: cot.carryItemId,
+          name: customField.value,
+          date,
+          color: randomColor({
+            seed: `${selectedTagField}::${customField.value}`
+          })
+        }))
+        .filter((point) => selectedIdSet.has(point.id));
     }
-
-    if (!item?.customFields) {
-      return [];
-    }
-
-    return item.customFields
-      .filter((customField) => customField.name === selectedTagField)
-      .map((customField) => ({
-        id: customField.value,
-        name: customField.value,
-        date,
-        color: randomColor({ seed: `${selectedTagField}::${customField.value}` })
-      }))
-      .filter((point) => selectedIdSet.has(point.id));
-  });
+  );
 
   if (!points) {
     return;
@@ -180,7 +200,7 @@ export const LineChart = ({
 
   const seriesColors = extractSeriesColors(points);
   const seriesNames = Array.from(seriesColors.keys());
-  const buckets = bucketAll(points, mode).map((row) => {
+  const buckets = bucketAll(points, mode, metric).map((row) => {
     const next = { ...row };
     for (const name of seriesNames) {
       // use explicit assignment with ?? instead of ??= for react compiler compatibility
