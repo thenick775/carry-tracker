@@ -203,6 +203,41 @@ describe('<LineChart />', () => {
     });
   });
 
+  it('counts each item once per time bucket for the items metric', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(carriesOverTimeHooks, 'useCarriesOverTime').mockReturnValue([
+      {
+        id: 'history-1',
+        carryItemId: 'item-1',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        currentCarryCount: 1
+      },
+      {
+        id: 'history-2',
+        carryItemId: 'item-1',
+        createdAt: '2026-01-02T00:00:00.000Z',
+        currentCarryCount: 2
+      }
+    ]);
+
+    renderWithContext(
+      <LineChart
+        data={[{ id: 'item-1', name: 'Knife', color: 'blue' }]}
+        selectedSeriesIds={['item-1']}
+        metric="items"
+      />
+    );
+
+    await user.pointer({
+      target: screen.getByRole('application'),
+      coords: { x: 50, y: 50 }
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Knife : 1');
+    });
+  });
+
   it.each([
     ['Day', 'Jan 1'],
     ['Month', 'January 2026'],

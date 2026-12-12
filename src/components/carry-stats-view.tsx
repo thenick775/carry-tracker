@@ -1,4 +1,13 @@
-import { Box, Button, Chip, Group, Text } from '@mantine/core';
+import {
+  ActionIcon,
+  Box,
+  Button,
+  Drawer,
+  Group,
+  Select,
+  Stack,
+  Text
+} from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import randomColor from 'randomcolor';
 import { useState } from 'react';
@@ -7,19 +16,30 @@ import { TbAdjustmentsHorizontal } from 'react-icons/tb';
 import { useCarryItems } from '../hooks/use-carry-items.ts';
 import { useIsLargerThanPhone } from '../hooks/use-is-larger-than-phone.ts';
 import { ResponsiveScrollArea } from './common/responsive-scroll-area.tsx';
-import { CarryItemStatsTable } from './most-carried/carry-item-stats-table.tsx';
-import { CustomFieldStatsTable } from './most-carried/custom-field-stats-table.tsx';
+import { CarryStatsTable } from './most-carried/carry-stats-table.tsx';
 import { LineChart } from './most-carried/line-chart.tsx';
 import { PieChart } from './most-carried/pie-chart.tsx';
 import { SeriesPickerDrawer } from './most-carried/series-picker-drawer.tsx';
 
+type Breakdown = 'item-carries' | 'field-carries' | 'field-items';
+
 export const CarryStatsView = () => {
   const isLargerThanPhone = useIsLargerThanPhone();
   const { carryItems } = useCarryItems();
-  const [viewMode, setViewMode] = useState<'items' | 'items-over-time'>(
-    'items'
+  const [viewMode, setViewMode] = useState<'distribution' | 'over-time'>(
+    'distribution'
   );
   const [selectedTagField, setSelectedTagField] = useState<string | null>(null);
+  const [selectedMetric, setSelectedMetric] = useState<'carries' | 'items'>(
+    'carries'
+  );
+  const [draftBreakdown, setDraftBreakdown] =
+    useState<Breakdown>('item-carries');
+  const [draftTagField, setDraftTagField] = useState<string | null>(null);
+  const [draftViewMode, setDraftViewMode] = useState<
+    'distribution' | 'over-time'
+  >('distribution');
+  const [statsSettingsOpened, statsSettings] = useDisclosure(false);
   const [
     seriesPickerOpened,
     { open: openSeriesPicker, close: closeSeriesPicker }
@@ -40,50 +60,91 @@ export const CarryStatsView = () => {
       name,
       color,
       customFields,
-      value: carryCount
+      itemCount: 1,
+      carryCount
     })) ?? [];
   const customFieldsData = Object.entries(
     (carryItems ?? []).reduce<
-      Record<string, { total: number; carryCount: number }>
+      Record<string, { itemCount: number; carryCount: number }>
     >((acc, item) => {
-      item.customFields
-        ?.filter((c) => c.name === selectedTagField)
-        .forEach((customField) => {
-          const prev = acc[customField.value] ?? {
-            total: 0,
-            carryCount: 0
-          };
+      const groupValues = new Set(
+        item.customFields
+          ?.filter((customField) => customField.name === selectedTagField)
+          .map((customField) => customField.value)
+      );
 
-          acc[customField.value] = {
-            total: prev.total + 1,
-            carryCount: prev.carryCount + item.carryCount
-          };
-        });
+      groupValues.forEach((groupValue) => {
+        const prev = acc[groupValue] ?? {
+          itemCount: 0,
+          carryCount: 0
+        };
+
+        acc[groupValue] = {
+          itemCount: prev.itemCount + 1,
+          carryCount: prev.carryCount + item.carryCount
+        };
+      });
 
       return acc;
     }, {})
-  ).map(([name, { total, carryCount }]) => ({
+  ).map(([name, { itemCount, carryCount }]) => ({
     id: name,
     name,
+    itemCount,
     carryCount,
-    value: total,
     color: randomColor({ seed: name })
   }));
 
-  const isViewingItems = viewMode === 'items';
-  const isViewingItemsOverTime = viewMode === 'items-over-time';
+  const isViewingDistribution = viewMode === 'distribution';
+  const isViewingOverTime = viewMode === 'over-time';
   const isGroupingByItems = selectedTagField === null;
-  const chartData = isGroupingByItems ? itemData : customFieldsData;
-  const sortedSeriesData = chartData.toSorted(
-    ({ value: a }, { value: b }) => b - a
+  const statsData = isGroupingByItems ? itemData : customFieldsData;
+  const pieData = statsData.map((item) => ({
+    ...item,
+    value: selectedMetric === 'carries' ? item.carryCount : item.itemCount
+  }));
+  const sortedSeriesData = statsData.toSorted((a, b) =>
+    selectedMetric === 'carries'
+      ? b.carryCount - a.carryCount
+      : b.itemCount - a.itemCount
   );
   const topSeriesIds = sortedSeriesData.slice(0, 5).map(({ id }) => id);
-  const seriesIds = chartData.map(({ id }) => id);
+  const seriesIds = statsData.map(({ id }) => id);
   const visibleSeriesIdSet = new Set(seriesIds);
   const effectiveSelectedSeriesIds =
     selectedSeriesIds === null
       ? seriesIds
       : selectedSeriesIds.filter((id) => visibleSeriesIdSet.has(id));
+  const groupingLabel = selectedTagField ?? 'Item';
+  const metricLabel = selectedMetric === 'carries' ? 'Carries' : 'Items';
+  const viewLabel = isViewingDistribution ? 'Distribution' : 'Over time';
+  const isDraftFieldBreakdown = draftBreakdown !== 'item-carries';
+
+  const openStatsSettings = () => {
+    setDraftBreakdown(
+      selectedTagField === null
+        ? 'item-carries'
+        : selectedMetric === 'carries'
+          ? 'field-carries'
+          : 'field-items'
+    );
+    setDraftTagField(selectedTagField);
+    setDraftViewMode(viewMode);
+    statsSettings.open();
+  };
+
+  const applyStatsSettings = () => {
+    if (isDraftFieldBreakdown && draftTagField === null) {
+      return;
+    }
+
+    setSelectedMetric(draftBreakdown === 'field-items' ? 'items' : 'carries');
+    setSelectedTagField(
+      draftBreakdown === 'item-carries' ? null : draftTagField
+    );
+    setViewMode(draftViewMode);
+    statsSettings.close();
+  };
 
   const toggleSelectedSeries = (seriesId: string) =>
     setSelectedSeriesIds((current) => {
@@ -98,43 +159,24 @@ export const CarryStatsView = () => {
     <ResponsiveScrollArea>
       <Text mb="sm">Carry Stats:</Text>
 
-      <Box
-        mb="sm"
-        style={{
-          overflowX: 'auto',
-          WebkitOverflowScrolling: 'touch'
-        }}
-      >
-        <Group gap="xs" wrap="nowrap" mb="xs">
-          <Chip
-            size="xs"
-            checked={isViewingItems}
-            onChange={() => setViewMode('items')}
-            variant="light"
+      <Box mb="sm">
+        <Group justify="space-between" align="center" wrap="nowrap">
+          <Box>
+            <Text fw={600}>
+              {metricLabel} by {groupingLabel}
+            </Text>
+            <Text size="sm" c="dimmed">
+              {viewLabel}
+            </Text>
+          </Box>
+          <ActionIcon
+            size="lg"
+            variant="default"
+            aria-label="Open stats settings"
+            onClick={openStatsSettings}
           >
-            Items
-          </Chip>
-          <Chip
-            size="xs"
-            checked={isViewingItemsOverTime}
-            onChange={() => setViewMode('items-over-time')}
-            variant="light"
-          >
-            Items over time
-          </Chip>
-        </Group>
-        <Group gap="xs" wrap="nowrap">
-          {customFieldNames.map((name) => (
-            <Chip
-              key={name}
-              size="xs"
-              checked={selectedTagField === name}
-              onChange={(checked) => setSelectedTagField(checked ? name : null)}
-              variant="light"
-            >
-              {name}
-            </Chip>
-          ))}
+            <TbAdjustmentsHorizontal size={18} />
+          </ActionIcon>
         </Group>
       </Box>
 
@@ -147,11 +189,12 @@ export const CarryStatsView = () => {
           maxHeight: isLargerThanPhone ? '50dvh' : undefined
         }}
       >
-        {isViewingItemsOverTime ? (
+        {isViewingOverTime ? (
           <LineChart
             data={itemData}
             selectedSeriesIds={effectiveSelectedSeriesIds}
             selectedTagField={selectedTagField}
+            metric={selectedMetric}
             controlsRightSection={
               <Button
                 size="xs"
@@ -165,15 +208,18 @@ export const CarryStatsView = () => {
             }
           />
         ) : (
-          <PieChart data={chartData} />
+          <PieChart
+            data={pieData}
+            valueFormatter={(value) =>
+              `${value.toLocaleString('en-US')} ${
+                selectedMetric === 'carries' ? 'carries' : 'items'
+              }`
+            }
+          />
         )}
       </Box>
 
-      {isGroupingByItems ? (
-        <CarryItemStatsTable data={itemData} />
-      ) : (
-        <CustomFieldStatsTable data={customFieldsData} />
-      )}
+      <CarryStatsTable data={statsData} metric={selectedMetric} />
 
       <SeriesPickerDrawer
         opened={seriesPickerOpened}
@@ -185,6 +231,77 @@ export const CarryStatsView = () => {
         selectedItemIds={effectiveSelectedSeriesIds}
         onToggleItem={toggleSelectedSeries}
       />
+      <Drawer
+        opened={statsSettingsOpened}
+        onClose={statsSettings.close}
+        title="Stats settings"
+        position="bottom"
+        size="45%"
+        radius="md"
+        styles={{
+          body: { overflow: 'visible' },
+          content: { overflow: 'visible' }
+        }}
+      >
+        <Stack gap="md">
+          <Select
+            label="Break down"
+            comboboxProps={{ withinPortal: false, zIndex: 1000 }}
+            data={[
+              {
+                value: 'item-carries',
+                label: 'Carries by individual item'
+              },
+              {
+                value: 'field-carries',
+                label: 'Carries by custom field'
+              },
+              {
+                value: 'field-items',
+                label: 'Items by custom field'
+              }
+            ]}
+            value={draftBreakdown}
+            onChange={(value) =>
+              setDraftBreakdown(
+                value === 'field-carries' || value === 'field-items'
+                  ? value
+                  : 'item-carries'
+              )
+            }
+          />
+          {isDraftFieldBreakdown && (
+            <Select
+              label="Custom field"
+              comboboxProps={{ withinPortal: false, zIndex: 1000 }}
+              data={customFieldNames}
+              value={draftTagField}
+              placeholder="Select a custom field"
+              onChange={setDraftTagField}
+            />
+          )}
+          <Select
+            label="Chart"
+            comboboxProps={{ withinPortal: false, zIndex: 1000 }}
+            data={[
+              { value: 'distribution', label: 'Distribution' },
+              { value: 'over-time', label: 'Over time' }
+            ]}
+            value={draftViewMode}
+            onChange={(value) =>
+              setDraftViewMode(
+                value === 'over-time' ? 'over-time' : 'distribution'
+              )
+            }
+          />
+          <Button
+            disabled={isDraftFieldBreakdown && draftTagField === null}
+            onClick={applyStatsSettings}
+          >
+            Apply
+          </Button>
+        </Stack>
+      </Drawer>
     </ResponsiveScrollArea>
   );
 };
